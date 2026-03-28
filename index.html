@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>タグマネージャー</title>
+<meta name="theme-color" content="#6c5ce7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a16;--bg2:#12121f;--bg3:#1a1a2e;--bg4:#242440;
+  --text:#e8e8f0;--text2:#a0a0b8;--text3:#6a6a82;
+  --accent:#6c5ce7;--accent2:#a855f7;--accent3:#5b4cdb;
+  --green:#34d399;--red:#f85149;--yellow:#fbbf24;--cyan:#22d3ee;--pink:#ec4899;--orange:#d29922;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.1);
+  --card-radius:14px;--radius:8px;--transition:0.25s ease;
+  --shadow:0 4px 20px rgba(0,0,0,0.3);
+}
+html{font-size:15px;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh;
+  overflow-x:hidden;padding-bottom:72px;
+}
+
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
+
+/* ---- Animations ---- */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeInScale{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+.fade-in{animation:fadeIn 0.3s ease both}
+
+/* ---- Common ---- */
+button{cursor:pointer;font-family:inherit;border:none;border-radius:var(--radius);padding:10px 18px;font-size:0.875rem;transition:var(--transition);color:var(--text)}
+button:active{transform:scale(0.97)}
+input,textarea,select{font-family:inherit;font-size:0.9rem;background:var(--bg3);color:var(--text);border:1px solid var(--border2);border-radius:var(--radius);padding:10px 14px;outline:none;transition:var(--transition);width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(108,92,231,0.2)}
+textarea{resize:vertical;min-height:80px}
+
+.btn-primary{background:var(--accent);color:#fff;font-weight:600}
+.btn-primary:hover{background:var(--accent2)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{opacity:0.85}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2)}
+.btn-ghost:hover{color:var(--text);border-color:var(--text2)}
+.btn-sm{padding:6px 12px;font-size:0.78rem}
+.btn-icon{background:transparent;padding:6px;border-radius:50%;display:flex;align-items:center;justify-content:center;width:36px;height:36px}
+.btn-icon:hover{background:var(--bg3)}
+
+.spinner{width:20px;height:20px;border:2px solid var(--bg4);border-top-color:var(--accent);border-radius:50%;animation:spin 0.6s linear infinite;display:inline-block}
+.spinner-lg{width:36px;height:36px;border-width:3px}
+
+/* ---- Layout ---- */
+.container{max-width:520px;margin:0 auto;padding:0 16px}
+
+/* ---- Header ---- */
+.app-header{
+  position:sticky;top:0;z-index:100;
+  background:rgba(10,10,22,0.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);padding:14px 16px;
+}
+.app-header .container{display:flex;align-items:center;gap:12px}
+.app-header h1{font-size:1.15rem;font-weight:700;letter-spacing:-0.02em;flex:1}
+.header-icon{font-size:1.3rem}
+.header-actions{display:flex;gap:6px}
+
+/* ---- Bottom Nav ---- */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:200;
+  background:rgba(10,10,22,0.95);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-top:1px solid var(--border);
+  display:flex;justify-content:center;
+  padding:6px 0 env(safe-area-inset-bottom,6px);
+}
+.nav-inner{display:flex;max-width:520px;width:100%}
+.nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:8px 4px;color:var(--text3);font-size:0.65rem;font-weight:500;
+  transition:var(--transition);cursor:pointer;background:none;border:none;border-radius:0;
+}
+.nav-item .nav-icon{font-size:1.25rem;line-height:1}
+.nav-item.active{color:var(--accent)}
+.nav-item:hover{color:var(--text2)}
+
+/* ---- Screens ---- */
+.screen{display:none;padding:20px 0}
+.screen.active{display:block;animation:fadeIn 0.3s ease}
+
+/* ---- Settings Screen ---- */
+.settings-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);
+  padding:24px;margin-bottom:16px;
+}
+.settings-card h2{font-size:1.1rem;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:0.8rem;color:var(--text2);margin-bottom:6px;font-weight:500}
+.form-group input[type="password"],
+.form-group input[type="text"]{font-family:monospace;font-size:0.85rem}
+.form-help{font-size:0.75rem;color:var(--text3);margin-top:6px}
+.btn-row{display:flex;gap:10px;margin-top:20px}
+.test-result{
+  margin-top:12px;padding:12px;border-radius:var(--radius);font-size:0.85rem;
+  animation:fadeIn 0.3s ease;
+}
+.test-result.success{background:rgba(52,211,153,0.12);color:var(--green);border:1px solid rgba(52,211,153,0.2)}
+.test-result.error{background:rgba(248,81,73,0.12);color:var(--red);border:1px solid rgba(248,81,73,0.2)}
+
+.info-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);
+  padding:20px;
+}
+.info-card h3{font-size:0.9rem;margin-bottom:8px;color:var(--text2)}
+.info-stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)}
+.info-stat:last-child{border-bottom:none}
+.info-stat .label{color:var(--text2);font-size:0.85rem}
+.info-stat .value{font-weight:600;font-size:0.85rem}
+
+/* ---- Tree Screen ---- */
+.tree-header{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.tree-search{
+  flex:1;min-width:180px;position:relative;
+}
+.tree-search input{padding-left:36px}
+.tree-search::before{content:'';position:absolute;left:12px;top:50%;transform:translateY(-50%);width:14px;height:14px;border:2px solid var(--text3);border-radius:50%}
+.tree-search::after{content:'';position:absolute;left:24px;top:60%;width:6px;height:2px;background:var(--text3);transform:rotate(45deg);transform-origin:left}
+
+.tree-actions{display:flex;gap:6px}
+
+.tree-container{margin-bottom:20px}
+
+.tree-node{
+  border-left:2px solid var(--border2);margin-left:8px;padding-left:0;
+}
+.tree-node:first-child{margin-top:0}
+
+.tree-item{
+  display:flex;align-items:center;gap:8px;padding:10px 12px;
+  border-radius:var(--radius);cursor:pointer;transition:var(--transition);
+  margin:2px 0;position:relative;
+}
+.tree-item:hover{background:var(--bg3)}
+.tree-item.selected{background:rgba(108,92,231,0.15);border-left:2px solid var(--accent);margin-left:-2px}
+.tree-toggle{
+  width:20px;height:20px;display:flex;align-items:center;justify-content:center;
+  font-size:0.7rem;color:var(--text3);transition:transform 0.2s ease;flex-shrink:0;
+}
+.tree-toggle.expanded{transform:rotate(90deg)}
+.tree-toggle.empty{visibility:hidden}
+.tree-label{flex:1;font-size:0.9rem;font-weight:500}
+.tree-count{
+  font-size:0.72rem;color:var(--text3);background:var(--bg4);
+  padding:2px 8px;border-radius:10px;min-width:24px;text-align:center;
+}
+.tree-depth-0>.tree-item .tree-label{font-weight:600;font-size:0.95rem}
+
+.tree-children{overflow:hidden;transition:max-height 0.3s ease}
+.tree-children.collapsed{max-height:0 !important;overflow:hidden}
+
+/* ---- Entry List ---- */
+.entry-panel{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);
+  overflow:hidden;
+}
+.entry-panel-header{
+  display:flex;align-items:center;gap:10px;padding:16px;
+  border-bottom:1px solid var(--border);
+}
+.entry-panel-header h2{flex:1;font-size:1rem;font-weight:600}
+.entry-panel-header .tag-name{color:var(--accent);font-size:0.85rem}
+
+.entry-list{max-height:60vh;overflow-y:auto}
+.entry-item{
+  padding:14px 16px;border-bottom:1px solid var(--border);
+  transition:var(--transition);cursor:pointer;
+}
+.entry-item:last-child{border-bottom:none}
+.entry-item:hover{background:var(--bg3)}
+.entry-item .entry-title{font-weight:600;font-size:0.9rem;margin-bottom:4px}
+.entry-item .entry-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.entry-tag{
+  display:inline-block;font-size:0.7rem;padding:2px 8px;border-radius:10px;
+  background:rgba(108,92,231,0.15);color:var(--accent);
+}
+.entry-tag .remove-tag{
+  cursor:pointer;margin-left:4px;color:var(--red);opacity:0.6;
+  transition:opacity 0.15s;
+}
+.entry-tag .remove-tag:hover{opacity:1}
+
+.entry-empty{padding:32px 16px;text-align:center;color:var(--text3);font-size:0.9rem}
+
+/* ---- Search Screen ---- */
+.search-screen-input{
+  position:relative;margin-bottom:20px;
+}
+.search-screen-input input{padding:14px 16px 14px 42px;font-size:1rem;border-radius:12px}
+.search-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:1.1rem}
+
+.search-results{display:flex;flex-direction:column;gap:8px}
+
+.search-entry-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);
+  padding:16px;cursor:pointer;transition:var(--transition);
+}
+.search-entry-card:hover{border-color:var(--accent);background:var(--bg3)}
+.search-entry-card .entry-name{font-weight:600;font-size:0.95rem;margin-bottom:6px}
+.search-entry-card .entry-tag-list{display:flex;flex-wrap:wrap;gap:4px}
+
+/* ---- Modal ---- */
+.modal-overlay{
+  position:fixed;inset:0;z-index:500;background:rgba(0,0,0,0.6);
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  display:none;align-items:flex-end;justify-content:center;
+}
+.modal-overlay.open{display:flex;animation:fadeIn 0.2s ease}
+.modal{
+  background:var(--bg2);border-radius:20px 20px 0 0;
+  width:100%;max-width:520px;max-height:85vh;overflow-y:auto;
+  padding:24px 20px env(safe-area-inset-bottom,24px);
+  animation:slideUp 0.3s ease;
+}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.modal-header h2{font-size:1.1rem;font-weight:700}
+.modal-close{
+  width:32px;height:32px;border-radius:50%;background:var(--bg4);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  color:var(--text2);font-size:1.1rem;border:none;transition:var(--transition);
+}
+.modal-close:hover{background:var(--bg3);color:var(--text)}
+
+/* ---- Tag Selector (in modal) ---- */
+.tag-selector{
+  display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;
+  margin:12px 0;
+}
+.tag-option{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;
+  border-radius:var(--radius);cursor:pointer;transition:var(--transition);
+  border:1px solid transparent;
+}
+.tag-option:hover{background:var(--bg3)}
+.tag-option.assigned{background:rgba(108,92,231,0.12);border-color:rgba(108,92,231,0.3)}
+.tag-option .tag-check{
+  width:20px;height:20px;border-radius:50%;border:2px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;font-size:0.7rem;
+  transition:var(--transition);flex-shrink:0;
+}
+.tag-option.assigned .tag-check{background:var(--accent);border-color:var(--accent);color:#fff}
+.tag-option .tag-path{font-size:0.85rem;flex:1}
+
+/* ---- Tag Detail in modal ---- */
+.tag-detail-row{
+  display:flex;align-items:center;gap:8px;padding:8px 0;
+  border-bottom:1px solid var(--border);font-size:0.85rem;
+}
+.tag-detail-row:last-child{border-bottom:none}
+.tag-detail-label{color:var(--text3);min-width:60px;flex-shrink:0;font-size:0.8rem}
+.tag-detail-value{flex:1;word-break:break-word}
+
+/* ---- Parent selector tree ---- */
+.parent-selector{
+  max-height:200px;overflow-y:auto;border:1px solid var(--border2);
+  border-radius:var(--radius);margin-top:6px;background:var(--bg);
+}
+.parent-option{
+  padding:8px 12px;cursor:pointer;font-size:0.85rem;
+  transition:var(--transition);border-bottom:1px solid var(--border);
+}
+.parent-option:last-child{border-bottom:none}
+.parent-option:hover{background:var(--bg3)}
+.parent-option.selected{background:rgba(108,92,231,0.15);color:var(--accent)}
+.parent-indent{color:var(--text3);margin-right:4px}
+
+/* ---- Loading ---- */
+.loading-screen{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:60px 20px;gap:16px;color:var(--text2);
+}
+.loading-screen p{font-size:0.9rem}
+
+/* ---- Toast ---- */
+.toast-container{
+  position:fixed;top:80px;left:50%;transform:translateX(-50%);z-index:600;
+  display:flex;flex-direction:column;gap:8px;pointer-events:none;
+}
+.toast{
+  padding:12px 20px;border-radius:12px;font-size:0.85rem;font-weight:500;
+  pointer-events:auto;animation:fadeInScale 0.3s ease;
+  box-shadow:0 8px 32px rgba(0,0,0,0.4);white-space:nowrap;
+}
+.toast.success{background:rgba(52,211,153,0.95);color:#0a0a16}
+.toast.error{background:rgba(248,81,73,0.95);color:#fff}
+.toast.info{background:rgba(108,92,231,0.95);color:#fff}
+
+/* ---- Confirm Dialog ---- */
+.confirm-overlay{
+  position:fixed;inset:0;z-index:700;background:rgba(0,0,0,0.7);
+  display:none;align-items:center;justify-content:center;padding:20px;
+}
+.confirm-overlay.open{display:flex}
+.confirm-box{
+  background:var(--bg2);border:1px solid var(--border2);border-radius:var(--card-radius);
+  padding:24px;max-width:360px;width:100%;animation:fadeInScale 0.2s ease;
+  text-align:center;
+}
+.confirm-box h3{font-size:1rem;margin-bottom:12px}
+.confirm-box p{font-size:0.85rem;color:var(--text2);margin-bottom:20px;line-height:1.5}
+.confirm-btns{display:flex;gap:10px;justify-content:center}
+
+/* ---- Responsive ---- */
+@media(min-width:600px){
+  .modal{border-radius:20px;margin-bottom:40px}
+  .modal-overlay{align-items:center}
+}
+</style>
+</head>
+<body>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Confirm Dialog -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <h3 id="confirmTitle">確認</h3>
+    <p id="confirmMsg"></p>
+    <div class="confirm-btns">
+      <button class="btn-ghost" onclick="closeConfirm()">キャンセル</button>
+      <button class="btn-danger" id="confirmOk" onclick="confirmOk()">削除</button>
+    </div>
+  </div>
+</div>
+
+<!-- Header -->
+<header class="app-header">
+  <div class="container">
+    <span class="header-icon">🏷️</span>
+    <h1>タグマネージャー</h1>
+    <div class="header-actions">
+      <button class="btn-icon" onclick="refreshData()" title="更新">🔄</button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== TREE SCREEN ===== -->
+<div class="screen active" id="screenTree">
+  <div class="container">
+    <div class="tree-header">
+      <div class="tree-search">
+        <input type="text" id="treeSearchInput" placeholder="タグを検索..." oninput="filterTree()">
+      </div>
+      <div class="tree-actions">
+        <button class="btn-primary btn-sm" onclick="openCreateTagModal()">＋ 新規タグ</button>
+      </div>
+    </div>
+    <div class="tree-container" id="treeContainer">
+      <div class="loading-screen">
+        <div class="spinner spinner-lg"></div>
+        <p>タグを読み込み中...</p>
+      </div>
+    </div>
+    <div id="entryPanelContainer"></div>
+  </div>
+</div>
+
+<!-- ===== SEARCH SCREEN ===== -->
+<div class="screen" id="screenSearch">
+  <div class="container">
+    <div class="search-screen-input">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchEntryInput" placeholder="エントリー名で検索..." oninput="debounceSearchEntries()">
+    </div>
+    <div class="search-results" id="searchResults">
+      <div class="entry-empty">エントリー名を入力して検索</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SETTINGS SCREEN ===== -->
+<div class="screen" id="screenSettings">
+  <div class="container">
+    <div class="settings-card">
+      <h2>⚙️ Notion 接続設定</h2>
+      <div class="form-group">
+        <label>Integration Token</label>
+        <input type="password" id="tokenInput" placeholder="secret_xxxxxxxxxxxx...">
+        <p class="form-help">Notion Integration のトークンを入力してください。<br>データはブラウザのローカルストレージに保存されます。</p>
+      </div>
+      <div class="btn-row">
+        <button class="btn-primary" onclick="saveToken()">💾 保存</button>
+        <button class="btn-ghost" onclick="testConnection()">🔗 接続テスト</button>
+      </div>
+      <div id="testResult"></div>
+    </div>
+
+    <div class="info-card" id="infoCard" style="display:none">
+      <h3>📊 データ情報</h3>
+      <div class="info-stat">
+        <span class="label">タグ数</span>
+        <span class="value" id="infoTagCount">-</span>
+      </div>
+      <div class="info-stat">
+        <span class="label">エントリー数</span>
+        <span class="value" id="infoEntryCount">-</span>
+      </div>
+      <div class="info-stat">
+        <span class="label">最終更新</span>
+        <span class="value" id="infoLastUpdate">-</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: Create/Edit Tag ===== -->
+<div class="modal-overlay" id="modalTag">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTagTitle">新規タグ作成</h2>
+      <button class="modal-close" onclick="closeModal('modalTag')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>タグ名</label>
+      <input type="text" id="tagNameInput" placeholder="例: AnimePitch">
+    </div>
+    <div class="form-group">
+      <label>親タグ（階層）</label>
+      <input type="text" id="parentSearchInput" placeholder="親タグを検索..." oninput="filterParents()">
+      <div class="parent-selector" id="parentSelector"></div>
+      <p class="form-help">選択中: <strong id="selectedParentDisplay">（ルート）</strong></p>
+    </div>
+    <div class="form-group">
+      <label>タグの詳細</label>
+      <textarea id="tagDetailInput" placeholder="このタグの説明..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>multi_select タグ（カンマ区切り）</label>
+      <input type="text" id="tagMultiSelectInput" placeholder="例: work, project">
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" id="tagSaveBtn" onclick="saveTag()" style="flex:1">作成</button>
+      <button class="btn-ghost" onclick="closeModal('modalTag')">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: Tag Detail / Edit ===== -->
+<div class="modal-overlay" id="modalTagDetail">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTagDetailTitle">タグ詳細</h2>
+      <button class="modal-close" onclick="closeModal('modalTagDetail')">✕</button>
+    </div>
+    <div id="tagDetailContent"></div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn-primary btn-sm" id="btnEditTag" onclick="editCurrentTag()" style="flex:1">✏️ 編集</button>
+      <button class="btn-danger btn-sm" id="btnDeleteTag" onclick="deleteCurrentTag()">🗑️ 削除</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: Assign Tags to Entry ===== -->
+<div class="modal-overlay" id="modalAssign">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>タグ割り当て</h2>
+      <button class="modal-close" onclick="closeModal('modalAssign')">✕</button>
+    </div>
+    <p style="font-size:0.85rem;color:var(--text2);margin-bottom:12px" id="assignEntryName"></p>
+    <input type="text" id="assignSearchInput" placeholder="タグを検索..." oninput="filterAssignTags()" style="margin-bottom:8px">
+    <div class="tag-selector" id="assignTagList"></div>
+  </div>
+</div>
+
+<!-- ===== MODAL: Entry Detail ===== -->
+<div class="modal-overlay" id="modalEntryDetail">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="entryDetailTitle">エントリー詳細</h2>
+      <button class="modal-close" onclick="closeModal('modalEntryDetail')">✕</button>
+    </div>
+    <div id="entryDetailContent"></div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn-primary btn-sm" onclick="openAssignFromDetail()" style="flex:1">🏷️ タグ編集</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Navigation -->
+<nav class="bottom-nav">
+  <div class="nav-inner">
+    <button class="nav-item active" data-screen="screenTree" onclick="switchScreen('screenTree',this)">
+      <span class="nav-icon">🌳</span>
+      ツリー
+    </button>
+    <button class="nav-item" data-screen="screenSearch" onclick="switchScreen('screenSearch',this)">
+      <span class="nav-icon">🔍</span>
+      検索
+    </button>
+    <button class="nav-item" data-screen="screenSettings" onclick="switchScreen('screenSettings',this)">
+      <span class="nav-icon">⚙️</span>
+      設定
+    </button>
+  </div>
+</nav>
+
+<script>
+// ==================================================
+// CONFIG
+// ==================================================
+const TAG_DB_ID = '1c781666-f256-46d5-ba6b-98ea40454d2b';
+const ALL_DB_ID = '175269e1-5c23-4274-b9b6-e9226a178531';
+const API_BASE = '/api/notion/v1';
+const LS_TOKEN_KEY = 'notion_tag_manager_token';
+
+// ==================================================
+// STATE
+// ==================================================
+let state = {
+  tags: [],           // raw tag pages from Notion
+  entries: [],        // raw ALL pages from Notion
+  tagTree: null,      // built tree structure
+  selectedTagId: null,
+  editingTagId: null,
+  currentEntryId: null, // for entry detail modal
+  selectedParentPath: '', // for tag create/edit
+  lastFetch: null,
+  loading: false,
+};
+
+// ==================================================
+// NOTION API HELPERS
+// ==================================================
+function getToken() {
+  return localStorage.getItem(LS_TOKEN_KEY) || '';
+}
+
+async function notionFetch(endpoint, options = {}) {
+  const token = getToken();
+  if (!token) throw new Error('Notionトークンが設定されていません');
+
+  const url = `${API_BASE}${endpoint}`;
+  const headers = {
+    'Content-Type': 'application/json',
+    'Notion-Version': '2022-06-28',
+    'X-Notion-Token': token,
+  };
+
+  const resp = await fetch(url, {
+    ...options,
+    headers: { ...headers, ...(options.headers || {}) },
+  });
+
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.message || `API Error ${resp.status}`);
+  }
+
+  return resp.json();
+}
+
+async function queryDatabaseAll(dbId, filter = undefined, sorts = undefined) {
+  let allResults = [];
+  let startCursor = undefined;
+  let hasMore = true;
+
+  while (hasMore) {
+    const body = {};
+    if (filter) body.filter = filter;
+    if (sorts) body.sorts = sorts;
+    if (startCursor) body.start_cursor = startCursor;
+    body.page_size = 100;
+
+    const data = await notionFetch(`/databases/${dbId}/query`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+
+    allResults = allResults.concat(data.results);
+    hasMore = data.has_more;
+    startCursor = data.next_cursor;
+  }
+
+  return allResults;
+}
+
+// ==================================================
+// DATA LOADING
+// ==================================================
+async function loadAllData() {
+  if (state.loading) return;
+  state.loading = true;
+
+  try {
+    const [tags, entries] = await Promise.all([
+      queryDatabaseAll(TAG_DB_ID),
+      queryDatabaseAll(ALL_DB_ID),
+    ]);
+
+    state.tags = tags;
+    state.entries = entries;
+    state.lastFetch = new Date();
+    state.tagTree = buildTagTree(tags, entries);
+
+    updateInfoPanel();
+    renderTree();
+    showToast('データを読み込みました', 'success');
+  } catch (e) {
+    console.error('Load error:', e);
+    showToast('読み込みエラー: ' + e.message, 'error');
+    document.getElementById('treeContainer').innerHTML =
+      `<div class="entry-empty">読み込みに失敗しました。設定を確認してください。</div>`;
+  } finally {
+    state.loading = false;
+  }
+}
+
+async function refreshData() {
+  document.getElementById('treeContainer').innerHTML =
+    `<div class="loading-screen"><div class="spinner spinner-lg"></div><p>更新中...</p></div>`;
+  await loadAllData();
+}
+
+// ==================================================
+// TAG TREE BUILDING
+// ==================================================
+function getPageTitle(page) {
+  const titleProp = page.properties['名前'];
+  if (!titleProp || !titleProp.title || titleProp.title.length === 0) return '';
+  return titleProp.title.map(t => t.plain_text).join('');
+}
+
+function getTagDetail(page) {
+  const prop = page.properties['タグの詳細'];
+  if (!prop || !prop.rich_text || prop.rich_text.length === 0) return '';
+  return prop.rich_text.map(t => t.plain_text).join('');
+}
+
+function getTagMultiSelect(page) {
+  const prop = page.properties['タグ'];
+  if (!prop || !prop.multi_select) return [];
+  return prop.multi_select.map(s => s.name);
+}
+
+function getRelationIds(page, propName) {
+  const prop = page.properties[propName];
+  if (!prop || !prop.relation) return [];
+  return prop.relation.map(r => r.id);
+}
+
+function parseTagPath(fullName) {
+  // ".Work .Project .AnimePitch" → ["Work", "Project", "AnimePitch"]
+  if (!fullName) return [];
+  return fullName.split(/\s+/)
+    .filter(p => p.startsWith('.'))
+    .map(p => p.substring(1))
+    .filter(p => p.length > 0);
+}
+
+function buildTagTree(tags, entries) {
+  // Build a map of tagId -> entry count
+  const tagEntryMap = {};
+  const tagEntriesMap = {}; // tagId -> [entryIds]
+
+  for (const entry of entries) {
+    const relIds = getRelationIds(entry, 'Tag');
+    for (const tid of relIds) {
+      if (!tagEntryMap[tid]) tagEntryMap[tid] = 0;
+      if (!tagEntriesMap[tid]) tagEntriesMap[tid] = [];
+      tagEntryMap[tid]++;
+      tagEntriesMap[tid].push(entry.id);
+    }
+  }
+
+  // Build tree
+  const root = { children: {}, entries: [], name: 'root', tagPages: [], count: 0 };
+
+  for (const tag of tags) {
+    if (tag.archived) continue;
+    const fullName = getPageTitle(tag);
+    const path = parseTagPath(fullName);
+    if (path.length === 0) continue;
+
+    let node = root;
+    for (let i = 0; i < path.length; i++) {
+      const segment = path[i];
+      if (!node.children[segment]) {
+        node.children[segment] = {
+          name: segment,
+          children: {},
+          tagPages: [],
+          entryIds: [],
+          count: 0,
+          fullPath: path.slice(0, i + 1).map(p => '.' + p).join(' '),
+        };
+      }
+      node = node.children[segment];
+    }
+
+    // This tag page maps to this leaf node
+    node.tagPages.push(tag);
+    const entryCount = tagEntryMap[tag.id] || 0;
+    node.count += entryCount;
+    node.entryIds = (node.entryIds || []).concat(tagEntriesMap[tag.id] || []);
+  }
+
+  // Propagate counts up
+  function propagateCounts(node) {
+    let totalCount = node.count || 0;
+    let allEntryIds = [...(node.entryIds || [])];
+    for (const key of Object.keys(node.children)) {
+      const child = node.children[key];
+      propagateCounts(child);
+      totalCount += child.totalCount || 0;
+      allEntryIds = allEntryIds.concat(child.allEntryIds || []);
+    }
+    node.totalCount = totalCount;
+    node.allEntryIds = [...new Set(allEntryIds)];
+  }
+  propagateCounts(root);
+
+  return root;
+}
+
+// ==================================================
+// TREE RENDERING
+// ==================================================
+function renderTree() {
+  const container = document.getElementById('treeContainer');
+  const filterText = document.getElementById('treeSearchInput').value.trim().toLowerCase();
+
+  if (!state.tagTree) {
+    container.innerHTML = '<div class="entry-empty">データがありません</div>';
+    return;
+  }
+
+  const children = state.tagTree.children;
+  const keys = Object.keys(children).sort((a, b) => a.localeCompare(b, 'ja'));
+
+  if (keys.length === 0) {
+    container.innerHTML = '<div class="entry-empty">タグがありません</div>';
+    return;
+  }
+
+  let html = '';
+  for (const key of keys) {
+    html += renderTreeNode(children[key], 0, filterText);
+  }
+
+  if (filterText && !html.trim()) {
+    container.innerHTML = '<div class="entry-empty">一致するタグがありません</div>';
+    return;
+  }
+
+  container.innerHTML = html;
+}
+
+function renderTreeNode(node, depth, filterText) {
+  const childKeys = Object.keys(node.children).sort((a, b) => a.localeCompare(b, 'ja'));
+  const hasChildren = childKeys.length > 0;
+
+  // Filter logic
+  const matchesSelf = !filterText || node.name.toLowerCase().includes(filterText);
+  let childHtml = '';
+  let anyChildMatch = false;
+
+  for (const key of childKeys) {
+    const ch = renderTreeNode(node.children[key], depth + 1, filterText);
+    if (ch) {
+      childHtml += ch;
+      anyChildMatch = true;
+    }
+  }
+
+  if (filterText && !matchesSelf && !anyChildMatch) return '';
+
+  const isSelected = state.selectedTagId && node.tagPages.some(t => t.id === state.selectedTagId);
+  const isExpanded = filterText ? true : isNodeExpanded(node.fullPath);
+
+  let html = `<div class="tree-node tree-depth-${depth}">`;
+  html += `<div class="tree-item ${isSelected ? 'selected' : ''}"
+    data-path="${escHtml(node.fullPath)}"
+    onclick="selectTag(this)"
+    oncontextmenu="showTagContext(event, '${escHtml(node.fullPath)}')">`;
+
+  html += `<span class="tree-toggle ${hasChildren ? (isExpanded ? 'expanded' : '') : 'empty'}"
+    onclick="event.stopPropagation();toggleNode(this,'${escHtml(node.fullPath)}')">▶</span>`;
+  html += `<span class="tree-label">${escHtml(node.name)}</span>`;
+  html += `<span class="tree-count">${node.count}</span>`;
+  html += `</div>`;
+
+  if (hasChildren) {
+    const maxH = isExpanded ? '9999px' : '0';
+    html += `<div class="tree-children ${isExpanded ? '' : 'collapsed'}" style="max-height:${maxH}">`;
+    html += childHtml;
+    html += `</div>`;
+  }
+
+  html += `</div>`;
+  return html;
+}
+
+// Track expanded nodes
+const expandedNodes = new Set();
+
+function isNodeExpanded(path) {
+  return expandedNodes.has(path);
+}
+
+function toggleNode(el, path) {
+  const treeItem = el.closest('.tree-item');
+  const childrenDiv = treeItem.nextElementSibling;
+  if (!childrenDiv || !childrenDiv.classList.contains('tree-children')) return;
+
+  if (expandedNodes.has(path)) {
+    expandedNodes.delete(path);
+    childrenDiv.classList.add('collapsed');
+    childrenDiv.style.maxHeight = '0';
+    el.classList.remove('expanded');
+  } else {
+    expandedNodes.add(path);
+    childrenDiv.classList.remove('collapsed');
+    childrenDiv.style.maxHeight = childrenDiv.scrollHeight + 'px';
+    el.classList.add('expanded');
+  }
+}
+
+function selectTag(el) {
+  const path = el.dataset.path;
+  const node = findNodeByPath(path);
+  if (!node) return;
+
+  // If clicking the toggle area was handled above, skip
+  if (!node.tagPages.length && Object.keys(node.children).length > 0) {
+    // Has no direct tag pages but has children, toggle expand
+    const toggle = el.querySelector('.tree-toggle');
+    if (toggle && !toggle.classList.contains('empty')) {
+      toggleNode(toggle, path);
+    }
+    return;
+  }
+
+  // Select the first tag page of this node
+  const tagPage = node.tagPages[0];
+  if (tagPage) {
+    state.selectedTagId = tagPage.id;
+    renderTree();
+    renderEntryPanel(node);
+  }
+}
+
+function findNodeByPath(path) {
+  if (!state.tagTree || !path) return null;
+  const parts = parseTagPath(path);
+  let node = state.tagTree;
+  for (const part of parts) {
+    if (!node.children[part]) return null;
+    node = node.children[part];
+  }
+  return node;
+}
+
+function showTagContext(event, path) {
+  event.preventDefault();
+  const node = findNodeByPath(path);
+  if (!node || !node.tagPages.length) return;
+  openTagDetailModal(node.tagPages[0], node);
+}
+
+function filterTree() {
+  renderTree();
+}
+
+// ==================================================
+// ENTRY PANEL (below tree)
+// ==================================================
+function renderEntryPanel(node) {
+  const container = document.getElementById('entryPanelContainer');
+  if (!node || !node.entryIds || node.entryIds.length === 0) {
+    container.innerHTML = `
+      <div class="entry-panel fade-in" style="margin-top:16px">
+        <div class="entry-panel-header">
+          <h2>${escHtml(node.name)}</h2>
+          <span class="tag-name">${escHtml(node.fullPath)}</span>
+        </div>
+        <div class="entry-empty">このタグにリンクされたエントリーはありません</div>
+      </div>`;
+    return;
+  }
+
+  // Get unique entry ids
+  const uniqueIds = [...new Set(node.entryIds)];
+  const linkedEntries = uniqueIds.map(id => state.entries.find(e => e.id === id)).filter(Boolean);
+
+  let html = `
+    <div class="entry-panel fade-in" style="margin-top:16px">
+      <div class="entry-panel-header">
+        <h2>${escHtml(node.name)}</h2>
+        <span class="tag-name">${linkedEntries.length}件</span>
+      </div>
+      <div class="entry-list">`;
+
+  for (const entry of linkedEntries) {
+    const title = getPageTitle(entry);
+    const tagIds = getRelationIds(entry, 'Tag');
+    const tagNames = tagIds.map(tid => {
+      const t = state.tags.find(tg => tg.id === tid);
+      return t ? getPageTitle(t) : '';
+    }).filter(Boolean);
+
+    html += `
+      <div class="entry-item" onclick="openEntryDetail('${entry.id}')">
+        <div class="entry-title">${escHtml(title || '（無題）')}</div>
+        <div class="entry-tags">
+          ${tagNames.map(tn => `<span class="entry-tag">${escHtml(tn)}</span>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  html += `</div></div>`;
+  container.innerHTML = html;
+}
+
+// ==================================================
+// ENTRY DETAIL MODAL
+// ==================================================
+function openEntryDetail(entryId) {
+  const entry = state.entries.find(e => e.id === entryId);
+  if (!entry) return;
+
+  state.currentEntryId = entryId;
+  const title = getPageTitle(entry);
+  document.getElementById('entryDetailTitle').textContent = title || '（無題）';
+
+  const tagIds = getRelationIds(entry, 'Tag');
+  const tagNames = tagIds.map(tid => {
+    const t = state.tags.find(tg => tg.id === tid);
+    return t ? { id: tid, name: getPageTitle(t) } : null;
+  }).filter(Boolean);
+
+  let html = '<div style="margin-bottom:16px">';
+  html += '<label style="font-size:0.8rem;color:var(--text2);margin-bottom:8px;display:block">割り当てられたタグ:</label>';
+  if (tagNames.length === 0) {
+    html += '<p style="color:var(--text3);font-size:0.85rem">タグなし</p>';
+  } else {
+    html += '<div class="entry-tags" style="gap:6px">';
+    for (const tag of tagNames) {
+      html += `<span class="entry-tag" style="font-size:0.8rem;padding:4px 10px">
+        ${escHtml(tag.name)}
+        <span class="remove-tag" onclick="event.stopPropagation();removeTagFromEntry('${entry.id}','${tag.id}')">✕</span>
+      </span>`;
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+
+  // Show some properties
+  html += '<div style="margin-top:12px">';
+  const props = entry.properties;
+  for (const key of Object.keys(props)) {
+    if (key === '名前' || key === 'Tag') continue;
+    const prop = props[key];
+    let val = extractPropertyValue(prop);
+    if (val) {
+      html += `<div class="tag-detail-row">
+        <span class="tag-detail-label">${escHtml(key)}</span>
+        <span class="tag-detail-value">${escHtml(val)}</span>
+      </div>`;
+    }
+  }
+  html += '</div>';
+
+  document.getElementById('entryDetailContent').innerHTML = html;
+  openModal('modalEntryDetail');
+}
+
+function extractPropertyValue(prop) {
+  if (!prop) return '';
+  switch (prop.type) {
+    case 'rich_text':
+      return (prop.rich_text || []).map(t => t.plain_text).join('');
+    case 'number':
+      return prop.number != null ? String(prop.number) : '';
+    case 'select':
+      return prop.select ? prop.select.name : '';
+    case 'multi_select':
+      return (prop.multi_select || []).map(s => s.name).join(', ');
+    case 'date':
+      return prop.date ? prop.date.start : '';
+    case 'checkbox':
+      return prop.checkbox ? 'はい' : 'いいえ';
+    case 'url':
+      return prop.url || '';
+    case 'email':
+      return prop.email || '';
+    case 'phone_number':
+      return prop.phone_number || '';
+    case 'formula':
+      if (prop.formula) {
+        return prop.formula.string || prop.formula.number?.toString() || '';
+      }
+      return '';
+    default:
+      return '';
+  }
+}
+
+function openAssignFromDetail() {
+  closeModal('modalEntryDetail');
+  if (state.currentEntryId) {
+    setTimeout(() => openAssignModal(state.currentEntryId), 300);
+  }
+}
+
+async function removeTagFromEntry(entryId, tagId) {
+  const entry = state.entries.find(e => e.id === entryId);
+  if (!entry) return;
+
+  const currentRelations = getRelationIds(entry, 'Tag');
+  const newRelations = currentRelations.filter(id => id !== tagId);
+
+  try {
+    await notionFetch(`/pages/${entryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        properties: {
+          'Tag': { relation: newRelations.map(id => ({ id })) }
+        }
+      }),
+    });
+
+    // Update local state
+    entry.properties.Tag.relation = newRelations.map(id => ({ id }));
+    state.tagTree = buildTagTree(state.tags, state.entries);
+
+    showToast('タグを解除しました', 'success');
+
+    // Re-render
+    openEntryDetail(entryId);
+    renderTree();
+    if (state.selectedTagId) {
+      const node = findNodeByTagId(state.selectedTagId);
+      if (node) renderEntryPanel(node);
+    }
+  } catch (e) {
+    showToast('エラー: ' + e.message, 'error');
+  }
+}
+
+function findNodeByTagId(tagId) {
+  function search(node) {
+    if (node.tagPages && node.tagPages.some(t => t.id === tagId)) return node;
+    for (const key of Object.keys(node.children || {})) {
+      const found = search(node.children[key]);
+      if (found) return found;
+    }
+    return null;
+  }
+  return state.tagTree ? search(state.tagTree) : null;
+}
+
+// ==================================================
+// TAG DETAIL MODAL
+// ==================================================
+function openTagDetailModal(tagPage, node) {
+  state.editingTagId = tagPage.id;
+  const title = getPageTitle(tagPage);
+  document.getElementById('modalTagDetailTitle').textContent = title || '（無題）';
+
+  const detail = getTagDetail(tagPage);
+  const multiSelect = getTagMultiSelect(tagPage);
+
+  let html = '';
+  html += `<div class="tag-detail-row"><span class="tag-detail-label">パス</span><span class="tag-detail-value">${escHtml(title)}</span></div>`;
+  html += `<div class="tag-detail-row"><span class="tag-detail-label">詳細</span><span class="tag-detail-value">${escHtml(detail || '（なし）')}</span></div>`;
+  html += `<div class="tag-detail-row"><span class="tag-detail-label">タグ</span><span class="tag-detail-value">${multiSelect.length > 0 ? multiSelect.map(s => `<span class="entry-tag">${escHtml(s)}</span>`).join(' ') : '（なし）'}</span></div>`;
+  html += `<div class="tag-detail-row"><span class="tag-detail-label">エントリー</span><span class="tag-detail-value">${node ? node.count : 0}件</span></div>`;
+
+  document.getElementById('tagDetailContent').innerHTML = html;
+  openModal('modalTagDetail');
+}
+
+function editCurrentTag() {
+  const tagPage = state.tags.find(t => t.id === state.editingTagId);
+  if (!tagPage) return;
+  closeModal('modalTagDetail');
+  setTimeout(() => openEditTagModal(tagPage), 300);
+}
+
+async function deleteCurrentTag() {
+  const tagPage = state.tags.find(t => t.id === state.editingTagId);
+  if (!tagPage) return;
+  const title = getPageTitle(tagPage);
+
+  closeModal('modalTagDetail');
+  showConfirm(
+    'タグを削除',
+    `「${title}」を削除しますか？この操作は元に戻せません。`,
+    async () => {
+      try {
+        await notionFetch(`/pages/${tagPage.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ archived: true }),
+        });
+
+        state.tags = state.tags.filter(t => t.id !== tagPage.id);
+        state.tagTree = buildTagTree(state.tags, state.entries);
+        state.selectedTagId = null;
+        document.getElementById('entryPanelContainer').innerHTML = '';
+        renderTree();
+        updateInfoPanel();
+        showToast('タグを削除しました', 'success');
+      } catch (e) {
+        showToast('削除エラー: ' + e.message, 'error');
+      }
+    }
+  );
+}
+
+// ==================================================
+// CREATE / EDIT TAG MODAL
+// ==================================================
+function openCreateTagModal() {
+  state.editingTagId = null;
+  state.selectedParentPath = '';
+  document.getElementById('modalTagTitle').textContent = '新規タグ作成';
+  document.getElementById('tagSaveBtn').textContent = '作成';
+  document.getElementById('tagNameInput').value = '';
+  document.getElementById('tagDetailInput').value = '';
+  document.getElementById('tagMultiSelectInput').value = '';
+  document.getElementById('parentSearchInput').value = '';
+  document.getElementById('selectedParentDisplay').textContent = '（ルート）';
+  renderParentSelector();
+  openModal('modalTag');
+}
+
+function openEditTagModal(tagPage) {
+  state.editingTagId = tagPage.id;
+  const fullName = getPageTitle(tagPage);
+  const path = parseTagPath(fullName);
+  const tagName = path.length > 0 ? path[path.length - 1] : fullName;
+  const parentPath = path.length > 1 ? path.slice(0, -1).map(p => '.' + p).join(' ') : '';
+
+  state.selectedParentPath = parentPath;
+
+  document.getElementById('modalTagTitle').textContent = 'タグ編集';
+  document.getElementById('tagSaveBtn').textContent = '更新';
+  document.getElementById('tagNameInput').value = tagName;
+  document.getElementById('tagDetailInput').value = getTagDetail(tagPage);
+  document.getElementById('tagMultiSelectInput').value = getTagMultiSelect(tagPage).join(', ');
+  document.getElementById('parentSearchInput').value = '';
+  document.getElementById('selectedParentDisplay').textContent = parentPath || '（ルート）';
+  renderParentSelector();
+  openModal('modalTag');
+}
+
+function renderParentSelector() {
+  const container = document.getElementById('parentSelector');
+  const filterText = document.getElementById('parentSearchInput').value.trim().toLowerCase();
+
+  // Collect all unique paths
+  const paths = new Set();
+  paths.add(''); // root
+
+  for (const tag of state.tags) {
+    if (tag.archived) continue;
+    const fullName = getPageTitle(tag);
+    const parts = parseTagPath(fullName);
+    for (let i = 0; i < parts.length; i++) {
+      paths.add(parts.slice(0, i + 1).map(p => '.' + p).join(' '));
+    }
+  }
+
+  const sortedPaths = Array.from(paths).sort();
+  let html = '';
+
+  for (const path of sortedPaths) {
+    const display = path || '（ルート）';
+    if (filterText && !display.toLowerCase().includes(filterText)) continue;
+
+    const isSelected = state.selectedParentPath === path;
+    const depth = path ? parseTagPath(path).length : 0;
+    const indent = '　'.repeat(depth);
+
+    html += `<div class="parent-option ${isSelected ? 'selected' : ''}"
+      onclick="selectParent('${escHtml(path)}', this)">
+      <span class="parent-indent">${indent}</span>${escHtml(display)}
+    </div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+function selectParent(path, el) {
+  state.selectedParentPath = path;
+  document.getElementById('selectedParentDisplay').textContent = path || '（ルート）';
+  // Update selection visual
+  document.querySelectorAll('.parent-option').forEach(o => o.classList.remove('selected'));
+  if (el) el.classList.add('selected');
+}
+
+function filterParents() {
+  renderParentSelector();
+}
+
+async function saveTag() {
+  const name = document.getElementById('tagNameInput').value.trim();
+  if (!name) { showToast('タグ名を入力してください', 'error'); return; }
+
+  const detail = document.getElementById('tagDetailInput').value.trim();
+  const multiSelectStr = document.getElementById('tagMultiSelectInput').value.trim();
+  const multiSelectItems = multiSelectStr ? multiSelectStr.split(',').map(s => s.trim()).filter(Boolean) : [];
+
+  // Build full path
+  const fullPath = state.selectedParentPath
+    ? `${state.selectedParentPath} .${name}`
+    : `.${name}`;
+
+  const properties = {
+    '名前': { title: [{ text: { content: fullPath } }] },
+    'タグの詳細': { rich_text: [{ text: { content: detail } }] },
+  };
+
+  if (multiSelectItems.length > 0) {
+    properties['タグ'] = { multi_select: multiSelectItems.map(n => ({ name: n })) };
+  } else {
+    properties['タグ'] = { multi_select: [] };
+  }
+
+  try {
+    if (state.editingTagId) {
+      // Update existing
+      await notionFetch(`/pages/${state.editingTagId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ properties }),
+      });
+      showToast('タグを更新しました', 'success');
+    } else {
+      // Create new
+      await notionFetch('/pages', {
+        method: 'POST',
+        body: JSON.stringify({
+          parent: { database_id: TAG_DB_ID },
+          properties,
+        }),
+      });
+      showToast('タグを作成しました', 'success');
+    }
+
+    closeModal('modalTag');
+    await refreshData();
+  } catch (e) {
+    showToast('保存エラー: ' + e.message, 'error');
+  }
+}
+
+// ==================================================
+// SEARCH SCREEN
+// ==================================================
+let searchDebounce = null;
+
+function debounceSearchEntries() {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(searchEntries, 300);
+}
+
+function searchEntries() {
+  const query = document.getElementById('searchEntryInput').value.trim().toLowerCase();
+  const container = document.getElementById('searchResults');
+
+  if (!query) {
+    container.innerHTML = '<div class="entry-empty">エントリー名を入力して検索</div>';
+    return;
+  }
+
+  const matches = state.entries.filter(entry => {
+    const title = getPageTitle(entry).toLowerCase();
+    return title.includes(query);
+  });
+
+  if (matches.length === 0) {
+    container.innerHTML = '<div class="entry-empty">一致するエントリーがありません</div>';
+    return;
+  }
+
+  let html = '';
+  for (const entry of matches.slice(0, 50)) {
+    const title = getPageTitle(entry);
+    const tagIds = getRelationIds(entry, 'Tag');
+    const tagNames = tagIds.map(tid => {
+      const t = state.tags.find(tg => tg.id === tid);
+      return t ? getPageTitle(t) : '';
+    }).filter(Boolean);
+
+    html += `
+      <div class="search-entry-card fade-in" onclick="openEntryFromSearch('${entry.id}')">
+        <div class="entry-name">${escHtml(title || '（無題）')}</div>
+        <div class="entry-tag-list">
+          ${tagNames.length > 0
+            ? tagNames.map(tn => `<span class="entry-tag">${escHtml(tn)}</span>`).join('')
+            : '<span style="color:var(--text3);font-size:0.78rem">タグなし</span>'
+          }
+        </div>
+      </div>`;
+  }
+
+  if (matches.length > 50) {
+    html += `<div class="entry-empty">他 ${matches.length - 50} 件のエントリー</div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+function openEntryFromSearch(entryId) {
+  openEntryDetail(entryId);
+}
+
+// ==================================================
+// TAG ASSIGNMENT MODAL
+// ==================================================
+function openAssignModal(entryId) {
+  const entry = state.entries.find(e => e.id === entryId);
+  if (!entry) return;
+
+  state.currentEntryId = entryId;
+  const title = getPageTitle(entry);
+  document.getElementById('assignEntryName').textContent = `エントリー: ${title}`;
+  document.getElementById('assignSearchInput').value = '';
+
+  renderAssignTagList(entryId);
+  openModal('modalAssign');
+}
+
+function renderAssignTagList(entryId) {
+  const entry = state.entries.find(e => e.id === entryId);
+  if (!entry) return;
+
+  const currentTagIds = getRelationIds(entry, 'Tag');
+  const filterText = document.getElementById('assignSearchInput').value.trim().toLowerCase();
+
+  let html = '';
+  const sortedTags = [...state.tags]
+    .filter(t => !t.archived)
+    .sort((a, b) => getPageTitle(a).localeCompare(getPageTitle(b), 'ja'));
+
+  for (const tag of sortedTags) {
+    const tagName = getPageTitle(tag);
+    if (filterText && !tagName.toLowerCase().includes(filterText)) continue;
+    const isAssigned = currentTagIds.includes(tag.id);
+
+    html += `
+      <div class="tag-option ${isAssigned ? 'assigned' : ''}"
+        onclick="toggleTagAssignment('${entryId}','${tag.id}',${isAssigned})">
+        <span class="tag-check">${isAssigned ? '✓' : ''}</span>
+        <span class="tag-path">${escHtml(tagName)}</span>
+      </div>`;
+  }
+
+  if (!html) {
+    html = '<div class="entry-empty">タグが見つかりません</div>';
+  }
+
+  document.getElementById('assignTagList').innerHTML = html;
+}
+
+function filterAssignTags() {
+  if (state.currentEntryId) {
+    renderAssignTagList(state.currentEntryId);
+  }
+}
+
+async function toggleTagAssignment(entryId, tagId, currentlyAssigned) {
+  const entry = state.entries.find(e => e.id === entryId);
+  if (!entry) return;
+
+  const currentRelations = getRelationIds(entry, 'Tag');
+  let newRelations;
+
+  if (currentlyAssigned) {
+    newRelations = currentRelations.filter(id => id !== tagId);
+  } else {
+    newRelations = [...currentRelations, tagId];
+  }
+
+  try {
+    await notionFetch(`/pages/${entryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        properties: {
+          'Tag': { relation: newRelations.map(id => ({ id })) }
+        }
+      }),
+    });
+
+    // Update local state
+    entry.properties.Tag.relation = newRelations.map(id => ({ id }));
+    state.tagTree = buildTagTree(state.tags, state.entries);
+
+    renderAssignTagList(entryId);
+    renderTree();
+
+    if (state.selectedTagId) {
+      const node = findNodeByTagId(state.selectedTagId);
+      if (node) renderEntryPanel(node);
+    }
+
+    showToast(currentlyAssigned ? 'タグを解除しました' : 'タグを割り当てました', 'success');
+  } catch (e) {
+    showToast('エラー: ' + e.message, 'error');
+  }
+}
+
+// ==================================================
+// SETTINGS
+// ==================================================
+function saveToken() {
+  const token = document.getElementById('tokenInput').value.trim();
+  if (!token) {
+    showToast('トークンを入力してください', 'error');
+    return;
+  }
+  localStorage.setItem(LS_TOKEN_KEY, token);
+  showToast('トークンを保存しました', 'success');
+  document.getElementById('testResult').innerHTML = '';
+}
+
+async function testConnection() {
+  const token = document.getElementById('tokenInput').value.trim() || getToken();
+  if (!token) {
+    showToast('トークンを入力してください', 'error');
+    return;
+  }
+
+  // Temporarily set token for test
+  const oldToken = getToken();
+  localStorage.setItem(LS_TOKEN_KEY, token);
+
+  const resultEl = document.getElementById('testResult');
+  resultEl.innerHTML = '<div style="text-align:center;padding:12px"><div class="spinner"></div></div>';
+
+  try {
+    const tagDb = await notionFetch(`/databases/${TAG_DB_ID}`);
+    const allDb = await notionFetch(`/databases/${ALL_DB_ID}`);
+
+    resultEl.innerHTML = `
+      <div class="test-result success">
+        ✅ 接続成功！<br>
+        タグDB: ${escHtml(tagDb.title?.[0]?.plain_text || TAG_DB_ID)}<br>
+        メインDB: ${escHtml(allDb.title?.[0]?.plain_text || ALL_DB_ID)}
+      </div>`;
+
+    // Persist the working token
+    localStorage.setItem(LS_TOKEN_KEY, token);
+    document.getElementById('tokenInput').value = token;
+
+    // Load data
+    await loadAllData();
+  } catch (e) {
+    resultEl.innerHTML = `
+      <div class="test-result error">
+        ❌ 接続失敗: ${escHtml(e.message)}
+      </div>`;
+    // Restore old token
+    if (oldToken) localStorage.setItem(LS_TOKEN_KEY, oldToken);
+    else localStorage.removeItem(LS_TOKEN_KEY);
+  }
+}
+
+function updateInfoPanel() {
+  const card = document.getElementById('infoCard');
+  if (state.tags.length > 0 || state.entries.length > 0) {
+    card.style.display = '';
+    document.getElementById('infoTagCount').textContent = state.tags.filter(t => !t.archived).length;
+    document.getElementById('infoEntryCount').textContent = state.entries.filter(e => !e.archived).length;
+    document.getElementById('infoLastUpdate').textContent = state.lastFetch
+      ? state.lastFetch.toLocaleString('ja-JP')
+      : '-';
+  }
+}
+
+// ==================================================
+// NAVIGATION
+// ==================================================
+function switchScreen(screenId, navEl) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+  const screen = document.getElementById(screenId);
+  if (screen) screen.classList.add('active');
+  if (navEl) navEl.classList.add('active');
+}
+
+// ==================================================
+// MODAL HELPERS
+// ==================================================
+function openModal(id) {
+  const overlay = document.getElementById(id);
+  if (overlay) {
+    overlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function closeModal(id) {
+  const overlay = document.getElementById(id);
+  if (overlay) {
+    overlay.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+}
+
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) {
+      overlay.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+  });
+});
+
+// ==================================================
+// CONFIRM DIALOG
+// ==================================================
+let confirmCallback = null;
+
+function showConfirm(title, msg, onOk) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent = msg;
+  confirmCallback = onOk;
+  document.getElementById('confirmOverlay').classList.add('open');
+}
+
+function confirmOk() {
+  closeConfirm();
+  if (confirmCallback) confirmCallback();
+  confirmCallback = null;
+}
+
+function closeConfirm() {
+  document.getElementById('confirmOverlay').classList.remove('open');
+}
+
+// ==================================================
+// TOAST
+// ==================================================
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(-10px)';
+    toast.style.transition = '0.3s ease';
+    setTimeout(() => toast.remove(), 300);
+  }, 2500);
+}
+
+// ==================================================
+// UTILITY
+// ==================================================
+function escHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ==================================================
+// INIT
+// ==================================================
+document.addEventListener('DOMContentLoaded', () => {
+  const token = getToken();
+  if (token) {
+    document.getElementById('tokenInput').value = token;
+    loadAllData();
+  } else {
+    // Show settings screen if no token
+    switchScreen('screenSettings', document.querySelector('[data-screen="screenSettings"]'));
+    document.getElementById('treeContainer').innerHTML =
+      '<div class="entry-empty">設定画面でNotionトークンを設定してください</div>';
+  }
+});
+</script>
+</body>
+</html>
